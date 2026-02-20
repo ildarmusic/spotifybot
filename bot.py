@@ -79,9 +79,31 @@ async def got_name(message: Message, state: FSMContext):
         username=message.from_user.username,
         fullname=name
     )
-    await state.clear()
-    await message.answer("Отлично, записал ✅\nНу всё, кайфуй. Когда понадобятся твои бабки, сюда придет уведомление 🙂")
 
+    # уведомляем админов о новом подписчике
+    username = message.from_user.username
+    user_id = message.from_user.id
+    mention = f"@{username}" if username else "без username"
+
+    admin_text = (
+        "🆕 Новый подпимчик\n"
+        f"Имя: {name}\n"
+        f"Username: {mention}\n"
+        f"ID: {user_id}"
+    )
+
+    for admin_id in ADMIN_IDS:
+        try:
+            await bot.send_message(chat_id=admin_id, text=admin_text)
+        except Exception:
+            pass
+
+    await state.clear()
+
+    await message.answer(
+        "Отлично, записал ✅\n"
+        "Ну всё, кайфуй. Когда понадобятся твои бабки — сюда придёт уведомление 💸"
+    )
 @dp.message(Command("broadcast"))
 async def broadcast(message: Message):
     if message.from_user.id not in ADMIN_IDS:
