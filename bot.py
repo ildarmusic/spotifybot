@@ -64,15 +64,15 @@ async def myid(message: Message):
 @dp.message(Command("start"))
 async def start(message: Message, state: FSMContext):
     await state.set_state(Reg.waiting_name)
-    await message.answer("Привет! Как к вам обращаться? Напишите имя (например: Ильдар).")
+    await message.answer("Привет! Напиши имя (например: Мурад).")
 
 @dp.message(Reg.waiting_name)
 async def got_name(message: Message, state: FSMContext):
     name = (message.text or "").strip()
     if len(name) < 2:
-        return await message.answer("Имя слишком короткое. Напишите, пожалуйста, ещё раз.")
+        return await message.answer("Напиши нормальное имя, пожалуйста.")
     if len(name) > 40:
-        return await message.answer("Имя слишком длинное. Напишите короче, пожалуйста.")
+        return await message.answer("Имя слишком длинное. Напиши короче, пожалуйста.")
 
     await db.upsert_subscriber(
         user_id=message.from_user.id,
@@ -80,7 +80,7 @@ async def got_name(message: Message, state: FSMContext):
         fullname=name
     )
     await state.clear()
-    await message.answer("Отлично, зарегистрировал ✅\nПриятного использования и до скорого напоминания об оплате 🙂")
+    await message.answer("Отлично, записал ✅\nНу всё, кайфуй. Когда понадобятся твои бабки, сюда придет уведомление 🙂")
 
 @dp.message(Command("broadcast"))
 async def broadcast(message: Message):
@@ -118,9 +118,25 @@ async def paid(cb: CallbackQuery):
     broadcast_id = int(cb.data.split(":")[1])
     user_id = cb.from_user.id
 
+    # 1️⃣ отмечаем оплату в базе
     await db.mark_paid(broadcast_id, user_id)
-    await cb.answer("Отмечено! Спасибо.")
 
+    # 2️⃣ удаляем сообщение с кнопкой у пользователя
+    try:
+        await cb.message.delete()
+    except Exception:
+        pass  # если вдруг нельзя удалить — не критично
+
+    # 3️⃣ отправляем новое сообщение пользователю
+    await bot.send_message(
+        chat_id=user_id,
+        text="Легенда, обнял 💛"
+    )
+
+    # 4️⃣ короткий callback-ответ (чтобы Telegram не крутил лоадер)
+    await cb.answer()
+
+    # 5️⃣ обновляем отчёт у админа
     admin_ref = await db.get_admin_ref(broadcast_id)
     if not admin_ref:
         return
@@ -130,7 +146,11 @@ async def paid(cb: CallbackQuery):
     report = format_report(broadcast_id, rows)
 
     try:
-        await bot.edit_message_text(chat_id=admin_chat_id, message_id=admin_message_id, text=report)
+        await bot.edit_message_text(
+            chat_id=admin_chat_id,
+            message_id=admin_message_id,
+            text=report
+        )
     except Exception:
         pass
 
